@@ -4,6 +4,15 @@ This repository intentionally contains no deployment-specific hostname,
 Cloudflare account, Tunnel ID, email address, target username or internal IP.
 Keep those values in the host's private operations repository.
 
+Documentation review: 2026-10-06 KST. This page is a deployment-neutral
+acceptance checklist, not a live service inventory or a new browser acceptance
+result. The source defaults remain gateway `127.0.0.1:9999`, management
+`127.0.0.1:9998`, and broker `127.0.0.1:10022`; confirm applied listeners and
+unit settings independently on each deployment. See the
+[gateway configuration](../browser-ssh-gateway/src/main/resources/application.yml),
+[gateway unit](../deploy/browser-ssh-gateway.service), and
+[broker configuration](../deploy/browser-ssh-broker-sshd.conf).
+
 Before release or deployment, verify:
 
 - Maven tests pass.

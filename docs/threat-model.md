@@ -39,7 +39,7 @@ accounts.
 | Gateway uses broker as a general SSH proxy | Broker accepts a fixed versioned grammar and registered target IDs and operations only. |
 | Host-key interception | Both SSH hops require pinned host keys and disable trust-on-first-use. |
 | Path traversal or symlink escape | Shape check at gateway plus lexical and remote canonical-path checks at broker. |
-| File-transfer exhaustion | 100 MB upload cap, 2 GiB download cap, one active upload, bounded transfer sockets/processes and a finite WebSocket idle timeout. |
+| File-transfer exhaustion | 100 MiB upload cap, 2 GiB download cap, one active upload, bounded transfer sockets/processes and a finite WebSocket idle timeout. |
 | Input flood | Bounded message size/rate and maximum concurrent sessions. |
 | Service privilege escalation | Locked service accounts, loopback listeners, systemd sandbox and no Docker socket. |
 | Credential leakage in logs | JWTs, keys, commands, keystrokes and terminal output are not logged. |

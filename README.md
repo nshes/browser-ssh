@@ -203,7 +203,7 @@ layers can choose among them without changing the broker protocol.
 
 ## File Transfer
 
-- Upload: one stream at a time, maximum 100 MB.
+- Upload: one stream at a time, maximum 100 MiB (104,857,600 bytes).
 - Download: two-minute identity-bound single-use link, maximum 2 GiB.
 - Transfer WebSockets and remote inspection/download processes have configurable
   concurrency limits. The defaults are two of each.
@@ -222,8 +222,15 @@ the browser protocol.
 sudo /usr/sbin/sshd -t -f /etc/browser-ssh-broker/sshd_config
 systemctl is-active browser-ssh-broker browser-ssh-gateway
 systemctl show browser-ssh-gateway -p User -p NoNewPrivileges -p FragmentPath
-ss -ltn | grep -E '127\.0\.0\.1:(9999|9998|10022)'
+ss -ltn '( sport = :9999 or sport = :9998 or sport = :10022 )'
 ```
+
+Confirm every listed address is loopback, including IPv4-mapped IPv6 output
+such as `[::ffff:127.0.0.1]`; wildcard listeners are not acceptable. Active
+units and listening sockets alone do not prove Access policy, target-key
+isolation or end-to-end terminal behavior. Keep dated deployment evidence
+outside this public repository; [Validation State](docs/current-state.md)
+is a checklist, not an assertion that those checks just passed.
 
 Browser acceptance should cover terminal resize, split/close, clipboard,
 Korean IME, Ctrl/Cmd-click links, upload and one-time download behavior.
