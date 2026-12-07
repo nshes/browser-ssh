@@ -160,6 +160,11 @@ The helper prints a target-specific public key. Add it to the target account's
 `authorized_keys` with agent, TCP and X11 forwarding disabled. Do not copy the
 private key out of `/etc/browser-ssh-broker/keys`.
 
+Targets with OpenSSH 10.6p2 or newer can opt into fresh ML-DSA-44 + Ed25519
+user keys and short-lived certificates signed by a matching hybrid CA. See
+[hybrid certificate rollout and rollback](docs/hybrid-certificates.md); the
+existing static-key setup remains the default.
+
 4. Copy [the environment example](deploy/browser-ssh.env.example) to
    `/etc/browser-ssh-gateway/browser-ssh.env`. At minimum, replace these values:
 
@@ -219,6 +224,8 @@ the browser protocol.
 
 ```bash
 ./tests/broker-policy-test.sh
+./tests/broker-hybrid-test.sh
+./tests/configure-target-test.sh
 sudo /usr/sbin/sshd -t -f /etc/browser-ssh-broker/sshd_config
 systemctl is-active browser-ssh-broker browser-ssh-gateway
 systemctl show browser-ssh-gateway -p User -p NoNewPrivileges -p FragmentPath

@@ -34,7 +34,7 @@ load_target() {
     key="${BASH_REMATCH[1]}"
     value="${BASH_REMATCH[2]}"
     case "$key" in
-      TARGET_HOST|TARGET_PORT|TARGET_USER|TARGET_KEY|TARGET_KNOWN_HOSTS|TARGET_REMOTE_HOME|TARGET_UPLOAD_ROOT|TARGET_DOWNLOAD_ROOT) ;;
+      TARGET_HOST|TARGET_PORT|TARGET_USER|TARGET_KEY|TARGET_KNOWN_HOSTS|TARGET_REMOTE_HOME|TARGET_UPLOAD_ROOT|TARGET_DOWNLOAD_ROOT|TARGET_AUTH_MODE|TARGET_CA_KEY|TARGET_SSH_BIN|TARGET_SSH_KEYGEN_BIN|TARGET_CERT_TTL_SECONDS|TARGET_HOST_KEY_TYPE) ;;
       *) fail 'unknown target configuration key' ;;
     esac
     [[ -z "${target_config[$key]+x}" ]] || fail 'duplicate target configuration key'
@@ -72,7 +72,7 @@ else
 fi
 
 load_target "$target"
-for key in TARGET_HOST TARGET_PORT TARGET_USER TARGET_KEY TARGET_KNOWN_HOSTS \
+for key in TARGET_HOST TARGET_PORT TARGET_USER TARGET_KNOWN_HOSTS \
   TARGET_REMOTE_HOME TARGET_UPLOAD_ROOT TARGET_DOWNLOAD_ROOT; do
   required "$key"
 done
@@ -80,15 +80,34 @@ done
 host="${target_config[TARGET_HOST]}"
 port="${target_config[TARGET_PORT]}"
 user="${target_config[TARGET_USER]}"
-key_path="${target_config[TARGET_KEY]}"
+auth_mode="${target_config[TARGET_AUTH_MODE]:-static-key}"
+SSH_BIN="${target_config[TARGET_SSH_BIN]:-$SSH_BIN}"
+[[ "$SSH_BIN" == /* && -x "$SSH_BIN" ]] || fail 'target SSH client is unavailable' 1
+key_path="${target_config[TARGET_KEY]:-}"
 known_hosts="${target_config[TARGET_KNOWN_HOSTS]}"
 [[ "$host" =~ ^[A-Za-z0-9][A-Za-z0-9.:%_-]{0,252}$ ]] || fail 'invalid target host'
 [[ "$port" =~ ^[0-9]+$ ]] && (( port >= 1 && port <= 65535 )) || fail 'invalid target port'
 [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail 'invalid target user'
-key_path="$(realpath -e -- "$key_path" 2>/dev/null || true)"
 known_hosts="$(realpath -e -- "$known_hosts" 2>/dev/null || true)"
-[[ "$key_path" == "${CONFIG_ROOT}/keys/"* && -f "$key_path" && -r "$key_path" ]] \
-  || fail 'target key is unavailable' 1
+case "$auth_mode" in
+  static-key)
+    key_path="$(realpath -e -- "$key_path" 2>/dev/null || true)"
+    [[ "$key_path" == "${CONFIG_ROOT}/keys/"* && -f "$key_path" && -r "$key_path" ]] \
+      || fail 'target key is unavailable' 1
+    ;;
+  hybrid-cert)
+    required TARGET_CA_KEY
+    ca_key="$(realpath -e -- "${target_config[TARGET_CA_KEY]}" 2>/dev/null || true)"
+    [[ "$ca_key" == "${CONFIG_ROOT}/ca/"* && -f "$ca_key" && -r "$ca_key" ]] \
+      || fail 'target CA key is unavailable' 1
+    keygen="${target_config[TARGET_SSH_KEYGEN_BIN]:-/usr/bin/ssh-keygen}"
+    [[ "$keygen" == /* && -x "$keygen" ]] || fail 'target SSH key generator is unavailable' 1
+    cert_ttl="${target_config[TARGET_CERT_TTL_SECONDS]:-300}"
+    [[ "$cert_ttl" =~ ^[1-9][0-9]{1,2}$ ]] && (( cert_ttl >= 60 && cert_ttl <= 900 )) \
+      || fail 'target certificate lifetime must be 60 to 900 seconds'
+    ;;
+  *) fail 'invalid target authentication mode' ;;
+esac
 [[ "$known_hosts" == "${CONFIG_ROOT}/known-hosts/"* && -f "$known_hosts" && -r "$known_hosts" ]] \
   || fail 'target host key is unavailable' 1
 
@@ -110,7 +129,6 @@ ssh_options=(
   -o ForwardAgent=no
   -o GlobalKnownHostsFile=/dev/null
   -o IdentitiesOnly=yes
-  -o IdentityFile="$key_path"
   -o KbdInteractiveAuthentication=no
   -o PasswordAuthentication=no
   -o PermitLocalCommand=no
@@ -121,9 +139,59 @@ ssh_options=(
   -o UserKnownHostsFile="$known_hosts"
 )
 
+case "${target_config[TARGET_HOST_KEY_TYPE]:-ed25519}" in
+  ed25519) ;;
+  mldsa44-ed25519) ssh_options+=(-o HostKeyAlgorithms=ssh-mldsa44-ed25519) ;;
+  *) fail 'invalid target host key type' ;;
+esac
+
+credential_dir=""
+ssh_pid=""
+cleanup_credential() {
+  if [[ -n "$ssh_pid" ]]; then
+    kill "$ssh_pid" 2>/dev/null || true
+  fi
+  rm -rf -- "$credential_dir"
+}
+
+run_ssh() {
+  if [[ "$auth_mode" == "hybrid-cert" ]]; then
+    # Keep the wrapper alive so the per-request private key is removed on exit.
+    umask 077
+    credential_dir="$(mktemp -d "${TMPDIR:-/tmp}/browser-ssh-credential.XXXXXXXX")"
+    trap cleanup_credential EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    ca_public="$("$keygen" -y -P '' -f "$ca_key" </dev/null)" \
+      || fail 'target CA key cannot be loaded' 1
+    [[ "$ca_public" == 'ssh-mldsa44-ed25519 '* ]] \
+      || fail 'target CA must use ssh-mldsa44-ed25519' 1
+    "$SSH_BIN" -Q key | grep -Fx 'ssh-mldsa44-ed25519-cert' >/dev/null \
+      || fail 'target SSH client does not support hybrid certificates' 1
+    key_path="$credential_dir/identity"
+    "$keygen" -q -t mldsa44-ed25519 -N '' -C "browser-ssh:${target}" -f "$key_path" </dev/null
+    cert_options=(-O clear)
+    [[ "$mode" != 'terminal' ]] || cert_options+=(-O permit-pty)
+    "$keygen" -q -s "$ca_key" -I "browser-ssh:${target}:${mode}:${credential_dir##*/}" \
+      -n "$user" -V "-30s:+${cert_ttl}s" "${cert_options[@]}" "$key_path.pub" </dev/null
+    # OpenSSH needs the raw algorithm too when matching the cert to its private key.
+    "$SSH_BIN" -o IdentityAgent=none -o IdentityFile="$key_path" \
+      -o CertificateFile="$key_path-cert.pub" \
+      -o PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519-cert,ssh-mldsa44-ed25519 \
+      -o CASignatureAlgorithms=ssh-mldsa44-ed25519 "$@" <&0 &
+    ssh_pid=$!
+    status=0
+    wait "$ssh_pid" || status=$?
+    ssh_pid=""
+    exit "$status"
+  fi
+  exec "$SSH_BIN" -o IdentityFile="$key_path" "$@"
+}
+
 if [[ "$mode" == "terminal" ]]; then
   [[ "$encoded_path" == "-" ]] || fail 'terminal request must not include a path'
-  exec "$SSH_BIN" -tt "${ssh_options[@]}" -o RequestTTY=force "${user}@${host}"
+  run_ssh -tt "${ssh_options[@]}" -o RequestTTY=force "${user}@${host}"
 fi
 
 remote_path="$(decode_path "$encoded_path")"
@@ -143,19 +211,19 @@ printf -v quoted_path '%q' "$remote_path"
 printf -v quoted_policy_root '%q' "$policy_root"
 remote_guard="policy_root=${quoted_policy_root}; requested_path=${quoted_path}; resolved_root=\$(realpath -e -- \"\$policy_root\") || exit 1; resolved_path=\$(realpath -m -- \"\$requested_path\") || exit 1; case \"\$resolved_path\" in \"\$resolved_root\"|\"\$resolved_root\"/*) ;; *) printf 'remote path is outside the allowed root\\n' >&2; exit 1 ;; esac;"
 if [[ "$mode" == "upload" ]]; then
-  exec "$SSH_BIN" -T "${ssh_options[@]}" "${user}@${host}" \
+  run_ssh -T "${ssh_options[@]}" "${user}@${host}" \
     "${remote_guard} umask 077; remote_dir=\$(dirname -- \"\$resolved_path\"); mkdir -p -- \"\$remote_dir\" && head -c ${max_bytes} > \"\$resolved_path\""
 fi
 
 if [[ "$mode" == "inspect" ]]; then
-  exec "$SSH_BIN" -T "${ssh_options[@]}" "${user}@${host}" \
+  run_ssh -T "${ssh_options[@]}" "${user}@${host}" \
     "${remote_guard} set -o pipefail; if test -f \"\$resolved_path\" && test -r \"\$resolved_path\"; then printf 'FILE\\t%s\\t1\\n' \"\$(stat -Lc %s -- \"\$resolved_path\")\"; elif test -d \"\$resolved_path\" && test -r \"\$resolved_path\" && test -x \"\$resolved_path\"; then if find \"\$resolved_path\" \\( -type f ! -readable -o -type d ! -readable -o -type d ! -executable \\) -print -quit | grep -q .; then printf 'directory contains unreadable items\\n' >&2; exit 1; fi; find \"\$resolved_path\" -type f -printf '%s\\n' | awk '{ bytes += \$1; files += 1 } END { printf \"DIRECTORY\\t%.0f\\t%.0f\\n\", bytes, files }'; else printf 'remote item is unavailable or unreadable\\n' >&2; exit 1; fi"
 fi
 
 if [[ "$mode" == "download-file" ]]; then
-  exec "$SSH_BIN" -T "${ssh_options[@]}" "${user}@${host}" \
+  run_ssh -T "${ssh_options[@]}" "${user}@${host}" \
     "${remote_guard} test -f \"\$resolved_path\" && test -r \"\$resolved_path\" && cat -- \"\$resolved_path\""
 fi
 
-exec "$SSH_BIN" -T "${ssh_options[@]}" "${user}@${host}" \
+run_ssh -T "${ssh_options[@]}" "${user}@${host}" \
   "${remote_guard} test -d \"\$resolved_path\" && test -r \"\$resolved_path\"; remote_dir=\$(dirname -- \"\$resolved_path\"); remote_name=\$(basename -- \"\$resolved_path\"); cd -- \"\$remote_dir\" && exec /usr/bin/zip -q -1 -r -y - -- \"\$remote_name\""

@@ -22,7 +22,8 @@ accounts.
 4. A localhost-only broker sshd authenticates the constrained gateway key and
    forces the broker executable.
 5. The broker resolves the target ID from root-managed configuration, applies
-   path and operation policy, and uses a target-specific key.
+   path and operation policy, and uses a target-specific key or an opt-in
+   short-lived hybrid certificate signed by the target-specific broker CA.
 6. The target sshd creates the final login shell.
 
 ## Controls
@@ -48,6 +49,9 @@ accounts.
 
 - An authenticated terminal is a normal target shell. Target account privileges,
   including sudo, remain reachable.
+- The optional hybrid CA is a long-lived signing authority readable by the
+  broker. Broker compromise can mint certificates; certificate TTL alone does
+  not mitigate that compromise or terminate established sessions.
 - A compromised gateway cannot extract target keys but can request the same
   target sessions the gateway is configured to provide.
 - The broker currently uses common GNU/Linux commands for transfer operations.
