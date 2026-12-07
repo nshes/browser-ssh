@@ -29,7 +29,11 @@ jobs:
             deploy/configure-target.sh \
             deploy/install-broker.sh \
             deploy/install.sh \
-            tests/broker-policy-test.sh
+            tests/broker-policy-test.sh \
+            tests/broker-hybrid-test.sh \
+            tests/configure-target-test.sh
           ./tests/broker-policy-test.sh
+          ./tests/broker-hybrid-test.sh
+          ./tests/configure-target-test.sh
       - name: Run Maven tests
         run: mvn --batch-mode --no-transfer-progress test

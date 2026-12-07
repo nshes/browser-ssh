@@ -51,6 +51,14 @@ The key and known-hosts paths must remain under their corresponding broker
 configuration directories. Upload and download roots must remain inside the
 declared remote home.
 
+`TARGET_AUTH_MODE` defaults to `static-key`. The opt-in `hybrid-cert` mode uses
+`TARGET_CA_KEY` under the broker's `ca/` directory instead of `TARGET_KEY`,
+`TARGET_SSH_KEYGEN_BIN` to issue a fresh hybrid key and certificate per
+connection, and `TARGET_CERT_TTL_SECONDS` (default 300, range 60–900).
+`TARGET_SSH_BIN` selects the target client. `TARGET_HOST_KEY_TYPE` defaults to
+`ed25519`; `mldsa44-ed25519` pins a hybrid host-key algorithm. See the
+[staged rollout](hybrid-certificates.md) for supported versions and rollback.
+
 ## OS Separation
 
 | Component | Account | Credential access |
