@@ -2,8 +2,7 @@
 useDefault = true
 
 [allowlist]
-description = "Verified minified xterm.js and ignored Maven build output."
+description = "Verified unmodified minified xterm.js recorded in dependency provenance."
 paths = [
-  '''^browser-ssh-gateway/src/main/resources/static/vendor/xterm/xterm\.js$''',
-  '''(^|/)target/'''
+  '''^browser-ssh-gateway/src/main/resources/static/vendor/xterm/xterm\.js$'''
 ]

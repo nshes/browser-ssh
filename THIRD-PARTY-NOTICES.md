@@ -26,21 +26,21 @@ required by the selected upstream licenses.
 | Component family | License reported by upstream Maven metadata |
 | --- | --- |
 | Spring Boot, Spring Framework and Spring Security | Apache License 2.0 |
-| Apache Tomcat Embed and Log4j-to-SLF4J | Apache License 2.0 |
+| Apache Tomcat Embed, Commons Logging and Log4j-to-SLF4J | Apache License 2.0 |
 | Jackson | Apache License 2.0 |
 | Micrometer | Apache License 2.0 |
-| Nimbus JOSE+JWT and JCIP Annotations | Apache License 2.0 |
+| Nimbus JOSE+JWT | Apache License 2.0 |
 | Hibernate Validator, JBoss Logging and ClassMate | Apache License 2.0 |
 | Jakarta Validation API | Apache License 2.0 |
 | Jakarta Annotations API | EPL 2.0 or GPL 2.0 with Classpath Exception |
 | SnakeYAML | Apache License 2.0 |
 | JetBrains pty4j 0.13.12 | Eclipse Public License 1.0 |
 | Kotlin standard library and JetBrains annotations | Apache License 2.0 |
+| JSpecify annotations | Apache License 2.0 |
 | Java Native Access (JNA) | Apache License 2.0 or LGPL 2.1-or-later |
 | SLF4J | MIT |
 | Logback | EPL 2.0 or LGPL 2.1 |
 | HdrHistogram | BSD 2-Clause or Public Domain (CC0) |
-| LatencyUtils | Public Domain (CC0) |
 
 Exact artifact names and versions are resolved from the module POMs. Review them for
 each release with:

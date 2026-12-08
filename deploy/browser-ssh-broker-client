@@ -10,6 +10,10 @@ BROKER_PORT="${BROWSER_SSH_BROKER_PORT:-10022}"
 BROKER_USER="${BROWSER_SSH_BROKER_USER:-browser-ssh-broker}"
 BROKER_KEY="${BROWSER_SSH_BROKER_KEY:-/etc/browser-ssh-gateway/broker-client-key}"
 BROKER_KNOWN_HOSTS="${BROWSER_SSH_BROKER_KNOWN_HOSTS:-/etc/browser-ssh-gateway/broker-known-hosts}"
+SSH_BIN="${BROWSER_SSH_BROKER_SSH_BIN:-/usr/bin/ssh}"
+HYBRID_ONLY="${BROWSER_SSH_BROKER_HYBRID_ONLY:-false}"
+[[ "$SSH_BIN" == /* && -x "$SSH_BIN" ]] || { printf 'broker SSH client is unavailable\n' >&2; exit 1; }
+[[ "$HYBRID_ONLY" == true || "$HYBRID_ONLY" == false ]] || { printf 'invalid broker hybrid policy\n' >&2; exit 1; }
 
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
@@ -86,9 +90,12 @@ ssh_options=(
   -o UserKnownHostsFile="$BROKER_KNOWN_HOSTS"
 )
 
+if [[ "$HYBRID_ONLY" == true ]]; then
+  ssh_options+=(-o KexAlgorithms=mlkem768x25519-sha256 -o HostKeyAlgorithms=ssh-mldsa44-ed25519 -o PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519)
+fi
 if [[ "$MODE" == "terminal" ]]; then
-  exec /usr/bin/ssh -tt "${ssh_options[@]}" -o RequestTTY=force \
+  exec "$SSH_BIN" -tt "${ssh_options[@]}" -o RequestTTY=force \
     "${BROKER_USER}@${BROKER_HOST}" "$payload"
 fi
-exec /usr/bin/ssh -T "${ssh_options[@]}" \
+exec "$SSH_BIN" -T "${ssh_options[@]}" \
   "${BROKER_USER}@${BROKER_HOST}" "$payload"

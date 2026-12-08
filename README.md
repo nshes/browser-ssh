@@ -35,6 +35,12 @@ Provider integrations remain outside the core module. An OpenStack adapter, for
 example, owns project authorization, instance lookup, network namespaces and
 SSH key selection while reusing the same terminal protocol and session policy.
 
+This repository owns the gateway, reusable Java core and broker client. The
+standalone broker, target registry helper, broker service assets and policy
+tests live in `openstack-vm-ssh-relay/broker/browser-ssh/`. That shared broker
+still accepts ordinary SSH targets without OpenStack. Its Bash target-registry
+protocol is separate from the relay's Python provider protocol.
+
 This is an independent project and is not affiliated with, endorsed by or
 sponsored by Cloudflare. Cloudflare product names are used only to describe
 the supported integration.
@@ -124,10 +130,35 @@ sudo docker run --rm --network host \
   mvn -q test package
 ```
 
+The prepared `0.2.1` build fixes archive timestamps through
+`project.build.outputTimestamp`. Use the same JDK and Maven toolchain when
+comparing release checksums.
+
 ## Install
 
 The scripts are dry-run by default. Review their output before setting
 `APPLY=1`.
+
+Keep a reviewed `openstack-vm-ssh-relay` checkout beside this repository, or set
+`VM_SSH_RELAY_ROOT` to its local path. `deploy/install-broker.sh` and
+`deploy/configure-target.sh` delegate to its `broker/browser-ssh/deploy/`
+scripts. They never download a missing dependency. Gateway installation needs
+only this repository. The broker's accounts, permissions, service names and
+installed paths are unchanged.
+
+The planned public broker repository is
+`https://github.com/nshes/openstack-vm-ssh-relay`; it has not been published as
+part of this local preparation. Until publication, supply a reviewed local
+checkout. The intended release pair is Browser SSH `v0.2.1` and relay `v0.2.1`;
+use those fixed tags after both repositories are published, rather than moving
+branches. This checkout does not download or verify that future release for you.
+
+With a checkout in another location, pass the path explicitly through sudo:
+
+```bash
+sudo VM_SSH_RELAY_ROOT=/path/to/openstack-vm-ssh-relay \
+  APPLY=1 START=1 ./deploy/install-broker.sh
+```
 
 1. Install the gateway account, client and service without starting it.
 
@@ -159,6 +190,11 @@ sudo APPLY=1 \
 The helper prints a target-specific public key. Add it to the target account's
 `authorized_keys` with agent, TCP and X11 forwarding disabled. Do not copy the
 private key out of `/etc/browser-ssh-broker/keys`.
+
+Targets with OpenSSH 10.6p2 or newer can opt into fresh ML-DSA-44 + Ed25519
+user keys and short-lived certificates signed by a matching hybrid CA. See
+[hybrid certificate rollout and rollback](docs/hybrid-certificates.md); the
+existing static-key setup remains the default.
 
 4. Copy [the environment example](deploy/browser-ssh.env.example) to
    `/etc/browser-ssh-gateway/browser-ssh.env`. At minimum, replace these values:
@@ -193,9 +229,10 @@ Each target is a root-managed file under:
 /etc/browser-ssh-broker/targets/<target-id>.conf
 ```
 
-See `deploy/target.conf.example`. Values are parsed as data; the broker never
-sources target files as shell code. Keys and pinned host records live in
-separate broker-only directories.
+See `broker/browser-ssh/deploy/target.conf.example` in the shared relay
+checkout. Values are parsed as data; the broker never sources target files as
+shell code. Keys and pinned host records live in separate broker-only
+directories.
 
 The current gateway selects one target through `BROWSER_SSH_TARGET_ID`. The
 registry supports multiple target definitions so future authorization/provider
@@ -203,7 +240,7 @@ layers can choose among them without changing the broker protocol.
 
 ## File Transfer
 
-- Upload: one stream at a time, maximum 100 MB.
+- Upload: one stream at a time, maximum 100 MiB (104,857,600 bytes).
 - Download: two-minute identity-bound single-use link, maximum 2 GiB.
 - Transfer WebSockets and remote inspection/download processes have configurable
   concurrency limits. The defaults are two of each.
@@ -218,15 +255,34 @@ the browser protocol.
 ## Validation
 
 ```bash
+./tests/broker-client-test.sh
+./tests/broker-client-hybrid-test.sh
+./tests/shared-broker-test.sh
+./tests/install-test.sh
+# These compatibility commands require the reviewed shared checkout:
 ./tests/broker-policy-test.sh
+./tests/broker-hybrid-test.sh
+./tests/configure-target-test.sh
 sudo /usr/sbin/sshd -t -f /etc/browser-ssh-broker/sshd_config
 systemctl is-active browser-ssh-broker browser-ssh-gateway
 systemctl show browser-ssh-gateway -p User -p NoNewPrivileges -p FragmentPath
-ss -ltn | grep -E '127\.0\.0\.1:(9999|9998|10022)'
+ss -ltn '( sport = :9999 or sport = :9998 or sport = :10022 )'
 ```
+
+Confirm every listed address is loopback, including IPv4-mapped IPv6 output
+such as `[::ffff:127.0.0.1]`; wildcard listeners are not acceptable. Active
+units and listening sockets alone do not prove Access policy, target-key
+isolation or end-to-end terminal behavior. Keep dated deployment evidence
+outside this public repository; [Validation State](docs/current-state.md)
+is a checklist, not an assertion that those checks just passed.
 
 Browser acceptance should cover terminal resize, split/close, clipboard,
 Korean IME, Ctrl/Cmd-click links, upload and one-time download behavior.
+
+Browser SSH CI tests the client and checkout delegation with a temporary local
+fixture; it does not fetch or require the shared repository. The shared relay
+CI runs the broker policy, hybrid credential, target configuration and installer
+dry-run tests from `broker/browser-ssh/tests/`.
 
 ## Development Disclosure
 

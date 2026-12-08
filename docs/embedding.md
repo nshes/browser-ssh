@@ -30,13 +30,14 @@ The application module then depends on the matching pinned version:
 <dependency>
     <groupId>kim.mingyo</groupId>
     <artifactId>browser-ssh-core</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.1</version>
 </dependency>
 ```
 
-Use a release version instead of `SNAPSHOT` after tagged artifacts are
-published. Keep the submodule commit fixed; do not build production directly
-from a moving branch.
+Version `0.2.1` is prepared locally for the intended `v0.2.1` tag; no Maven
+artifact repository is published by this checkout. Keep the submodule commit
+fixed and build the core in the reactor; do not build production directly from
+a moving branch.
 
 ## Shared Boundary
 
