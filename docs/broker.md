@@ -1,5 +1,13 @@
 # SSH Broker
 
+The server implementation, deployment assets and policy tests are maintained in
+`openstack-vm-ssh-relay/broker/browser-ssh/`. This repository maintains the broker
+client and documents its contract with the gateway. Existing install, target
+configuration and broker test scripts delegate to a reviewed local shared
+checkout selected by `VM_SSH_RELAY_ROOT` or a sibling
+`openstack-vm-ssh-relay` directory; they never fetch code. No installed service,
+account, credential path or privilege changes as a result of the source move.
+
 ## Purpose
 
 The broker prevents the web application from reading target SSH keys or
@@ -78,3 +86,7 @@ The static target registry is the initial provider. Dynamic inventory systems
 such as OpenStack should resolve their instance authorization and address
 before creating or selecting a broker target. They must not bypass the broker
 by passing raw host or key parameters to the gateway.
+
+The shared relay also contains a Python gateway/provider transport. Its provider
+protocol and this standalone Bash broker's `v1` command grammar are separate;
+moving their sources into the same repository does not make them interchangeable.

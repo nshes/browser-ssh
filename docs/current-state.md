@@ -11,12 +11,15 @@ result. The source defaults remain gateway `127.0.0.1:9999`, management
 unit settings independently on each deployment. See the
 [gateway configuration](../browser-ssh-gateway/src/main/resources/application.yml),
 [gateway unit](../deploy/browser-ssh-gateway.service), and
-[broker configuration](../deploy/browser-ssh-broker-sshd.conf).
+`broker/browser-ssh/deploy/browser-ssh-broker-sshd.conf` in the reviewed shared
+`openstack-vm-ssh-relay` checkout.
 
 Before release or deployment, verify:
 
 - Maven tests pass.
-- `tests/broker-policy-test.sh` passes.
+- `tests/broker-client-test.sh` and `tests/shared-broker-test.sh` pass locally.
+- The shared checkout's `broker/browser-ssh/tests/` policy, credential,
+  configuration and installer dry-run tests pass.
 - Shell scripts pass `bash -n`.
 - Gateway, management and broker ports bind only to loopback.
 - Gateway cannot read `/etc/browser-ssh-broker`.

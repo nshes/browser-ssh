@@ -7,7 +7,8 @@ account identifiers and infrastructure notes are not included.
 - Apache License 2.0 is recorded in the repository `LICENSE`.
 - Confirm `README.md`, examples and tests contain placeholders only.
 - Review `THIRD-PARTY-NOTICES.md` against the release dependency tree.
-- Run the Maven suite and broker policy tests.
+- Run the Maven suite, local client/delegation tests and broker policy tests in
+  the reviewed shared `openstack-vm-ssh-relay/broker/browser-ssh/` checkout.
 - Verify vendored checksums, then run a secret scanner against the new
   repository and its complete history. The Gitleaks path exception is limited
   to the recorded unmodified minified xterm.js file.

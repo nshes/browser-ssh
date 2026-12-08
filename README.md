@@ -35,6 +35,12 @@ Provider integrations remain outside the core module. An OpenStack adapter, for
 example, owns project authorization, instance lookup, network namespaces and
 SSH key selection while reusing the same terminal protocol and session policy.
 
+This repository owns the gateway, reusable Java core and broker client. The
+standalone broker, target registry helper, broker service assets and policy
+tests live in `openstack-vm-ssh-relay/broker/browser-ssh/`. That shared broker
+still accepts ordinary SSH targets without OpenStack. Its Bash target-registry
+protocol is separate from the relay's Python provider protocol.
+
 This is an independent project and is not affiliated with, endorsed by or
 sponsored by Cloudflare. Cloudflare product names are used only to describe
 the supported integration.
@@ -129,6 +135,20 @@ sudo docker run --rm --network host \
 The scripts are dry-run by default. Review their output before setting
 `APPLY=1`.
 
+Keep a reviewed `openstack-vm-ssh-relay` checkout beside this repository, or set
+`VM_SSH_RELAY_ROOT` to its local path. `deploy/install-broker.sh` and
+`deploy/configure-target.sh` delegate to its `broker/browser-ssh/deploy/`
+scripts. They never download a missing dependency. Gateway installation needs
+only this repository. The broker's accounts, permissions, service names and
+installed paths are unchanged.
+
+With a checkout in another location, pass the path explicitly through sudo:
+
+```bash
+sudo VM_SSH_RELAY_ROOT=/path/to/openstack-vm-ssh-relay \
+  APPLY=1 START=1 ./deploy/install-broker.sh
+```
+
 1. Install the gateway account, client and service without starting it.
 
 ```bash
@@ -198,9 +218,10 @@ Each target is a root-managed file under:
 /etc/browser-ssh-broker/targets/<target-id>.conf
 ```
 
-See `deploy/target.conf.example`. Values are parsed as data; the broker never
-sources target files as shell code. Keys and pinned host records live in
-separate broker-only directories.
+See `broker/browser-ssh/deploy/target.conf.example` in the shared relay
+checkout. Values are parsed as data; the broker never sources target files as
+shell code. Keys and pinned host records live in separate broker-only
+directories.
 
 The current gateway selects one target through `BROWSER_SSH_TARGET_ID`. The
 registry supports multiple target definitions so future authorization/provider
@@ -223,6 +244,9 @@ the browser protocol.
 ## Validation
 
 ```bash
+./tests/broker-client-test.sh
+./tests/shared-broker-test.sh
+# These compatibility commands require the reviewed shared checkout:
 ./tests/broker-policy-test.sh
 ./tests/broker-hybrid-test.sh
 ./tests/configure-target-test.sh
@@ -241,6 +265,11 @@ is a checklist, not an assertion that those checks just passed.
 
 Browser acceptance should cover terminal resize, split/close, clipboard,
 Korean IME, Ctrl/Cmd-click links, upload and one-time download behavior.
+
+Browser SSH CI tests the client and checkout delegation with a temporary local
+fixture; it does not fetch or require the shared repository. The shared relay
+CI runs the broker policy, hybrid credential, target configuration and installer
+dry-run tests from `broker/browser-ssh/tests/`.
 
 ## Development Disclosure
 
