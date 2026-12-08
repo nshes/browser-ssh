@@ -1,14 +1,17 @@
 # Public Release Checklist
 
-Do not publish this operations repository's existing Git history. Create a new
-repository from the reviewed working tree so historical deployment hostnames,
-account identifiers and infrastructure notes are not included.
+Review the complete source history intended for publication. Do not import
+private operations history, deployment hostnames, account identifiers or
+infrastructure notes. When publishing a private operations checkout for the
+first time, start a new source repository from a reviewed snapshot.
 
 - Apache License 2.0 is recorded in the repository `LICENSE`.
 - Confirm `README.md`, examples and tests contain placeholders only.
 - Review `THIRD-PARTY-NOTICES.md` against the release dependency tree.
 - Run the Maven suite, local client/delegation tests and broker policy tests in
   the reviewed shared `openstack-vm-ssh-relay/broker/browser-ssh/` checkout.
+- Confirm the matching `v0.2.1` source tags and public repository locations
+  before replacing the documented local/planned dependency instructions.
 - Verify vendored checksums, then run a secret scanner against the new
   repository and its complete history. The Gitleaks path exception is limited
   to the recorded unmodified minified xterm.js file.

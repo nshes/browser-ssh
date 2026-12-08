@@ -130,6 +130,10 @@ sudo docker run --rm --network host \
   mvn -q test package
 ```
 
+The prepared `0.2.1` build fixes archive timestamps through
+`project.build.outputTimestamp`. Use the same JDK and Maven toolchain when
+comparing release checksums.
+
 ## Install
 
 The scripts are dry-run by default. Review their output before setting
@@ -141,6 +145,13 @@ Keep a reviewed `openstack-vm-ssh-relay` checkout beside this repository, or set
 scripts. They never download a missing dependency. Gateway installation needs
 only this repository. The broker's accounts, permissions, service names and
 installed paths are unchanged.
+
+The planned public broker repository is
+`https://github.com/nshes/openstack-vm-ssh-relay`; it has not been published as
+part of this local preparation. Until publication, supply a reviewed local
+checkout. The intended release pair is Browser SSH `v0.2.1` and relay `v0.2.1`;
+use those fixed tags after both repositories are published, rather than moving
+branches. This checkout does not download or verify that future release for you.
 
 With a checkout in another location, pass the path explicitly through sudo:
 
@@ -245,7 +256,9 @@ the browser protocol.
 
 ```bash
 ./tests/broker-client-test.sh
+./tests/broker-client-hybrid-test.sh
 ./tests/shared-broker-test.sh
+./tests/install-test.sh
 # These compatibility commands require the reviewed shared checkout:
 ./tests/broker-policy-test.sh
 ./tests/broker-hybrid-test.sh

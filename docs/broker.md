@@ -8,6 +8,10 @@ checkout selected by `VM_SSH_RELAY_ROOT` or a sibling
 `openstack-vm-ssh-relay` directory; they never fetch code. No installed service,
 account, credential path or privilege changes as a result of the source move.
 
+The planned public location is `https://github.com/nshes/openstack-vm-ssh-relay`.
+It remains a local dependency until publication. The intended compatible pair
+is the `v0.2.1` tag in each repository; keep both revisions fixed when deploying.
+
 ## Purpose
 
 The broker prevents the web application from reading target SSH keys or

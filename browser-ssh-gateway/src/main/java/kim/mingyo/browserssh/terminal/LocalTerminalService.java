@@ -36,23 +36,6 @@ public class LocalTerminalService {
             throw new IllegalStateException("Terminal home directory is unavailable.");
         }
 
-        Map<String, String> environment = new HashMap<>();
-        environment.put("HOME", properties.home().toString());
-        environment.put("LANG", "C.UTF-8");
-        environment.put("LC_ALL", "C.UTF-8");
-        String runtimeUser = System.getProperty("user.name", "browser-ssh");
-        environment.put("LOGNAME", runtimeUser);
-        environment.put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
-        environment.put("SHELL", "/bin/bash");
-        environment.put("TERM", "xterm-256color");
-        environment.put("USER", runtimeUser);
-        copyEnvironment(environment,
-                "BROWSER_SSH_BROKER_HOST",
-                "BROWSER_SSH_BROKER_PORT",
-                "BROWSER_SSH_BROKER_USER",
-                "BROWSER_SSH_BROKER_KEY",
-                "BROWSER_SSH_BROKER_KNOWN_HOSTS");
-
         try {
             PtyProcess process = new PtyProcessBuilder()
                     .setCommand(new String[]{
@@ -61,7 +44,7 @@ public class LocalTerminalService {
                             "--mode", "terminal"
                     })
                     .setDirectory(properties.home().toString())
-                    .setEnvironment(environment)
+                    .setEnvironment(terminalEnvironment(System.getenv()))
                     .setInitialColumns(100)
                     .setInitialRows(24)
                     .setRedirectErrorStream(true)
@@ -72,9 +55,31 @@ public class LocalTerminalService {
         }
     }
 
-    private static void copyEnvironment(Map<String, String> target, String... names) {
+    Map<String, String> terminalEnvironment(Map<String, String> inherited) {
+        Map<String, String> environment = new HashMap<>();
+        environment.put("HOME", properties.home().toString());
+        environment.put("LANG", "C.UTF-8");
+        environment.put("LC_ALL", "C.UTF-8");
+        String runtimeUser = System.getProperty("user.name", "browser-ssh");
+        environment.put("LOGNAME", runtimeUser);
+        environment.put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+        environment.put("SHELL", "/bin/bash");
+        environment.put("TERM", "xterm-256color");
+        environment.put("USER", runtimeUser);
+        copyEnvironment(environment, inherited,
+                "BROWSER_SSH_BROKER_HOST",
+                "BROWSER_SSH_BROKER_PORT",
+                "BROWSER_SSH_BROKER_USER",
+                "BROWSER_SSH_BROKER_KEY",
+                "BROWSER_SSH_BROKER_KNOWN_HOSTS",
+                "BROWSER_SSH_BROKER_SSH_BIN",
+                "BROWSER_SSH_BROKER_HYBRID_ONLY");
+        return environment;
+    }
+
+    private static void copyEnvironment(Map<String, String> target, Map<String, String> source, String... names) {
         for (String name : names) {
-            String value = System.getenv(name);
+            String value = source.get(name);
             if (StringUtils.hasText(value)) {
                 target.put(name, value);
             }

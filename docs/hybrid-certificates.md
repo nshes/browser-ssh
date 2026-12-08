@@ -135,13 +135,22 @@ No classical user key algorithm is permitted by the hybrid client.
 
 This feature changes broker-to-target user authentication. A hybrid host key
 is separately optional; the default target host pin and the gateway-to-broker
-hop remain Ed25519. Key exchange and browser HTTPS/Tunnel authentication are
+hop remain Ed25519 by default. To migrate that hop separately, first stage a
+10.6p2+ broker daemon, a hybrid host key and verified pin, and a service-owned
+hybrid client key with the same forced-command authorization restrictions.
+Set `BROWSER_SSH_BROKER_SSH_BIN` to the newer SSH client and
+`BROWSER_SSH_BROKER_HYBRID_ONLY=true`; set the existing broker key and known-host
+environment variables to the newly staged files. This forces ML-KEM KEX,
+hybrid host authentication and hybrid client authentication without fallback.
+Test an inspection through the broker before restarting the gateway. Keep the
+old keys, pin and environment file for rollback. Key exchange and browser HTTPS/Tunnel authentication are
 separate layers. Enabling this mode alone does not claim quantum resistance
 for the whole path.
 
 ## Local validation
 
 ```bash
+./tests/broker-client-hybrid-test.sh
 ./tests/broker-policy-test.sh
 ./tests/broker-hybrid-test.sh
 ./tests/configure-target-test.sh

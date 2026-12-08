@@ -12,8 +12,10 @@ Run the following checks before submitting a pull request:
 ```bash
 for file in deploy/*.sh deploy/browser-ssh-broker-client tests/*.sh; do bash -n "$file"; done
 ./tests/broker-client-test.sh
+./tests/broker-client-hybrid-test.sh
 ./tests/shared-broker-test.sh
-mvn test
+./tests/install-test.sh
+mvn verify
 ```
 
 Broker server changes belong in the reviewed `openstack-vm-ssh-relay` checkout

@@ -27,6 +27,8 @@ jobs:
             bash -n "$file"
           done
           ./tests/broker-client-test.sh
+          ./tests/broker-client-hybrid-test.sh
           ./tests/shared-broker-test.sh
-      - name: Run Maven tests
-        run: mvn --batch-mode --no-transfer-progress test
+          ./tests/install-test.sh
+      - name: Test and package the gateway
+        run: mvn --batch-mode --no-transfer-progress verify

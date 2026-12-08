@@ -48,7 +48,28 @@ official Maven metadata declares EPL 1.0 and points to
 runtime tree before publishing executable artifacts because transitive versions
 can change when the parent dependency management changes.
 
-The parent POM overrides Jackson to `2.21.5` because the `2.21.4` version in
-Spring Boot 3.5.15 has known security advisories. This is a targeted security
-override rather than a general policy of independently pinning every transitive
-dependency.
+The parent POM uses Spring Boot `4.1.3`, a supported maintenance release, and
+overrides its Jackson 2 compatibility BOM to `2.21.9`, the current 2.21 LTS
+patch. This replaces the vulnerable `2.21.5` pin. The gateway uses Boot's
+`spring-boot-jackson2` compatibility module to retain the reusable core's
+Jackson 2 `ObjectMapper` API; migrating that public API to Jackson 3 is a
+separate compatibility change. The Jackson 3 BOM is patched to `3.1.9` and
+Tomcat to `11.0.29`; Boot manages the remaining runtime dependencies.
+
+Upstream release evidence reviewed on 2026-12-08:
+
+- [Spring Boot 4.1.3](https://spring.io/blog/2026/11/20/spring-boot-4-1-3-available-now/)
+- [Jackson 2.21.9](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.21.9)
+- [Jackson 3.1.9](https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.1.9)
+- [Tomcat 11 security fixes](https://tomcat.apache.org/security-11.html)
+- [Boot's Jackson 2 migration support](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide#jackson-2-compatibility)
+
+Tomcat `11.0.29` is listed for CVE-2026-133325, which requires a Tomcat cluster
+using TLS 1.3 with TLS-PSK. This gateway does not configure clustering or
+TLS-PSK. Do not enable that combination; recheck upstream's `11.0.30` fix
+before adding clustering.
+
+An OSV query on 2026-12-08 returned no matches for the 81 resolved third-party
+runtime artifact/version pairs after these upgrades. This is a dated database
+check, not a guarantee that no vulnerability exists; the upstream Tomcat item
+above is tracked separately.

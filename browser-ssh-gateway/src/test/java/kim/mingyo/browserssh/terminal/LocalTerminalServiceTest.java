@@ -6,6 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 class LocalTerminalServiceTest {
     @TempDir
     Path tempDir;
+
+    @Test
+    void terminalEnvironmentPreservesHybridBrokerPolicyWithoutInheritingOtherVariables() {
+        Map<String, String> brokerEnvironment = Map.of(
+                "BROWSER_SSH_BROKER_HOST", "127.0.0.1",
+                "BROWSER_SSH_BROKER_PORT", "10022",
+                "BROWSER_SSH_BROKER_USER", "browser-ssh-broker",
+                "BROWSER_SSH_BROKER_KEY", "/etc/browser-ssh-gateway/broker-client-hybrid-key",
+                "BROWSER_SSH_BROKER_KNOWN_HOSTS", "/etc/browser-ssh-gateway/broker-hybrid-known-hosts",
+                "BROWSER_SSH_BROKER_SSH_BIN", "/opt/portal-openssh/current/bin/ssh",
+                "BROWSER_SSH_BROKER_HYBRID_ONLY", "true"
+        );
+        Map<String, String> inherited = new HashMap<>(brokerEnvironment);
+        inherited.put("BROWSER_SSH_BROKER_UNRELATED", "private");
+        inherited.put("UNRELATED_SECRET", "private");
+        inherited.put("PATH", "/untrusted/bin");
+        inherited.put("HOME", "/untrusted/home");
+
+        Map<String, String> environment = new LocalTerminalService(properties()).terminalEnvironment(inherited);
+
+        assertThat(environment).containsAllEntriesOf(brokerEnvironment)
+                .containsEntry("HOME", "/tmp")
+                .containsEntry("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+                .doesNotContainKeys("BROWSER_SSH_BROKER_UNRELATED", "UNRELATED_SECRET");
+    }
 
     @Test
     void startsConfiguredCommandInsidePty() throws Exception {
