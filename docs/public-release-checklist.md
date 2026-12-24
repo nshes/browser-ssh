@@ -23,7 +23,8 @@ first time, start a new source repository from a reviewed snapshot.
 - Before publishing executable JARs, bundle required third-party license and
   notice texts and document source availability for EPL-licensed pty4j.
 - Enable private vulnerability reporting.
-- Enable branch protection, required CI checks and required code-owner review.
+- Protect the main branch and require pull requests with passing CI.
+  Code-owner approval is optional for the single-maintainer workflow.
 - Build release artifacts from CI and publish checksums.
 - Keep deployment-specific state in a separate private operations repository.
 

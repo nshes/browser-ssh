@@ -13,7 +13,7 @@ embedding application's Maven reactor.
 ```ini
 [submodule "vendor/browser-ssh"]
     path = vendor/browser-ssh
-    url = ../browser-ssh.git
+    url = https://github.com/nshes/browser-ssh.git
 ```
 
 ```xml
