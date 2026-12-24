@@ -72,6 +72,14 @@ browser
   -> configured SSH target
 ```
 
+Cloudflare Access authenticates users and enforces the access policy.
+Cloudflare Tunnel forwards requests to the gateway.
+
+In the maintainer's deployment, `cloudflared` establishes an outbound tunnel
+to Cloudflare. The gateway, management endpoint and broker SSH service listen
+only on loopback, so their ports do not need to be exposed directly to the
+Internet.
+
 The gateway receives only a target ID such as `default`. It does not accept a
 host, user, port, private-key path or arbitrary SSH option from the browser.
 
@@ -236,13 +244,19 @@ targets the gateway should be allowed to reach.
 
 ## File Transfer
 
-- Upload: one stream at a time, maximum 100 MiB (104,857,600 bytes).
+- Upload: one stream per file, maximum 100 MiB (104,857,600 bytes) per file.
 - Download: two-minute identity-bound single-use link, maximum 2 GiB.
 - Transfer WebSockets and remote inspection/download processes have configurable
   concurrency limits. The defaults are two of each.
+- Each gateway instance accepts only one upload at a time, even when multiple
+  transfer WebSockets are open.
 - Directory download: ZIP is streamed without a gateway-host temporary file.
 - The gateway validates path syntax. The broker enforces the configured
   upload and download roots.
+
+Transfer root restrictions apply only to the file-transfer interface.
+Interactive shell access remains subject to the target account's
+operating-system permissions.
 
 The current remote transfer implementation expects common GNU/Linux tools on
 the target. A future SFTP provider can replace those commands without changing
