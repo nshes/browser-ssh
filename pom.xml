@@ -12,7 +12,7 @@
 
     <groupId>kim.mingyo</groupId>
     <artifactId>browser-ssh-parent</artifactId>
-    <version>0.2.1</version>
+    <version>0.3.0</version>
     <packaging>pom</packaging>
     <name>browser-ssh</name>
     <description>Reusable browser terminal core and isolated SSH gateway</description>
@@ -23,7 +23,7 @@
         <jackson-2-bom.version>2.21.9</jackson-2-bom.version>
         <jackson-bom.version>3.1.9</jackson-bom.version>
         <tomcat.version>11.0.29</tomcat.version>
-        <project.build.outputTimestamp>2026-12-08T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
     </properties>
 
     <modules>

@@ -16,6 +16,17 @@ deployment before the initial public release.
 project-specific geometric terminal mark. It was not copied from an icon library
 or third-party product asset.
 
+## Standalone Broker
+
+The fixed-target broker originated in [Browser SSH](https://github.com/nshes/browser-ssh/tree/f80ed39da8d65fb52010bda914a0c9174302c78f/deploy).
+Version 0.3.0 brings the server, target helper, installer, service and sshd
+configuration, example and tests back from the Apache-2.0
+[broker source at 56bb022](https://github.com/nshes/openstack-vm-ssh-relay/tree/56bb0223cbe7261a621faab59698a4a64af24c89/broker/browser-ssh).
+The example points to this repository's hybrid guide. Local tests cover both
+ends of the protocol and checkout paths containing spaces. Browser SSH maintains
+these files in [deploy](../deploy/) and [tests](../tests/). The historical
+source link is for attribution only. See [NOTICE](../NOTICE).
+
 ## Vendored xterm Files
 
 The following files are unmodified files from official npm packages published by

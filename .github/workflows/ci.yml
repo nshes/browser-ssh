@@ -23,12 +23,11 @@ jobs:
           cache: maven
       - name: Validate shell scripts
         run: |
-          for file in deploy/*.sh deploy/browser-ssh-broker-client tests/*.sh; do
+          for file in deploy/*.sh deploy/browser-ssh-broker deploy/browser-ssh-broker-client tests/*.sh; do
             bash -n "$file"
           done
-          ./tests/broker-client-test.sh
-          ./tests/broker-client-hybrid-test.sh
-          ./tests/shared-broker-test.sh
-          ./tests/install-test.sh
+          for test in tests/*-test.sh; do
+            "$test"
+          done
       - name: Test and package the gateway
         run: mvn --batch-mode --no-transfer-progress verify

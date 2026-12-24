@@ -9,12 +9,8 @@ cat >"$work/ssh" <<'SSH'
 printf '%s\n' "$@"
 SSH
 chmod 0700 "$work/ssh"
-# Replace the committed client's absolute SSH executable only in this temporary fixture.
-sed 's@exec /usr/bin/ssh @exec "$BROWSER_SSH_BROKER_SSH_BIN" @' \
-  "$ROOT/deploy/browser-ssh-broker-client" >"$work/client"
-chmod 0700 "$work/client"
 client() {
-  BROWSER_SSH_BROKER_SSH_BIN="$work/ssh" "$work/client" "$@"
+  BROWSER_SSH_BROKER_SSH_BIN="$work/ssh" "$ROOT/deploy/browser-ssh-broker-client" "$@"
 }
 
 client --target default --mode terminal >"$work/terminal"

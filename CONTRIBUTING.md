@@ -10,19 +10,17 @@ tests for changed behavior and update the relevant documentation.
 Run the following checks before submitting a pull request:
 
 ```bash
-for file in deploy/*.sh deploy/browser-ssh-broker-client tests/*.sh; do bash -n "$file"; done
-./tests/broker-client-test.sh
-./tests/broker-client-hybrid-test.sh
-./tests/shared-broker-test.sh
-./tests/install-test.sh
+for file in deploy/*.sh deploy/browser-ssh-broker deploy/browser-ssh-broker-client tests/*.sh; do
+  bash -n "$file" || exit 1
+done
+for test in tests/*-test.sh; do "$test" || exit 1; done
 mvn verify
 ```
 
-Broker server changes belong in the reviewed `openstack-vm-ssh-relay` checkout
-under `broker/browser-ssh/`, including its policy and installer tests. Set
-`VM_SSH_RELAY_ROOT` when that checkout is not a sibling of this repository.
-The old broker test commands here delegate to that checkout; this repository's
-CI uses a local fixture to validate delegation without downloading it.
+Keep the broker client, forced command, target helper and service assets in
+`deploy/`. Update their tests in `tests/` and the [protocol](docs/broker.md)
+together. The default shell tests use local fixtures and require no sudo,
+running SSH server or target credentials.
 
 Do not include credentials, deployment hostnames, account identifiers, private
 keys, Access tokens, JWTs, `known_hosts` files or production configuration.

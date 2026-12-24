@@ -6,3 +6,10 @@ description = "Verified unmodified minified xterm.js recorded in dependency prov
 paths = [
   '''^browser-ssh-gateway/src/main/resources/static/vendor/xterm/xterm\.js$'''
 ]
+
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "OpenSSH host key algorithm name in documentation and broker fixtures"
+regexTarget = "secret"
+regexes = ['''^mldsa44-ed25519$''']

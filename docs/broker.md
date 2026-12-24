@@ -1,16 +1,11 @@
-# SSH Broker
+# Standalone Browser SSH broker
 
-The server implementation, deployment assets and policy tests are maintained in
-`openstack-vm-ssh-relay/broker/browser-ssh/`. This repository maintains the broker
-client and documents its contract with the gateway. Existing install, target
-configuration and broker test scripts delegate to a reviewed local shared
-checkout selected by `VM_SSH_RELAY_ROOT` or a sibling
-`openstack-vm-ssh-relay` directory; they never fetch code. No installed service,
-account, credential path or privilege changes as a result of the source move.
-
-The planned public location is `https://github.com/nshes/openstack-vm-ssh-relay`.
-It remains a local dependency until publication. The intended compatible pair
-is the `v0.2.1` tag in each repository; keep both revisions fixed when deploying.
+Browser SSH ships both ends of the SSH connection in this checkout.
+[Install the gateway first](../README.md#install), then run the
+[broker installer](../deploy/install-broker.sh) and
+[register a target](../deploy/configure-target.sh). The installers keep the
+existing service names, accounts and credential paths. Review
+[service account IDs](uid-migration.md) before upgrading.
 
 ## Purpose
 
@@ -24,7 +19,9 @@ remote command.
 
 ## Protocol
 
-The broker client sends one versioned command through `SSH_ORIGINAL_COMMAND`:
+The [client](../deploy/browser-ssh-broker-client) sends a single SSH command.
+The [broker sshd](../deploy/browser-ssh-broker-sshd.conf) supplies it to the
+[forced command](../deploy/browser-ssh-broker) as `SSH_ORIGINAL_COMMAND`.
 
 ```text
 v1 <target-id> <mode> <max-bytes> <base64url-path-or-dash>
@@ -38,26 +35,32 @@ Allowed modes:
 - `download-file`
 - `download-archive`
 
-Target IDs use at most 64 letters, numbers, dots, underscores or hyphens. Paths
-are base64url-encoded to avoid shell tokenization and are decoded as data. The
-broker rejects unknown fields, extra fields, invalid sizes and paths outside
-the configured operation root.
+Target IDs start with a letter or digit and contain up to 64 letters, digits,
+dots, underscores or hyphens in total. Terminal requests use `-` for the path.
+Other operations use an absolute path encoded as unpadded base64url. The broker
+checks each decoded path against its operation root and repeats the check on
+the target after resolving symlinks.
+
+The byte count is `0` or a positive decimal integer without leading zeroes.
+Uploads accept at most 100 MiB (104,857,600 bytes). The remote command limits
+the bytes written with `head -c`. Other modes accept counts up to 2 GiB
+(2,147,483,648 bytes). For downloads, the count limits the request. The broker
+streams the full file or ZIP because truncation could corrupt the result.
+The gateway checks the inspected size and counts actual output bytes, closing
+the process on overflow. Any other client must enforce its own output limit
+because a file can change after inspection.
 
 ## Target Configuration
 
-Target files contain only recognized `KEY=value` records. They are parsed
-without `source` or `eval`.
+Each target has a root-managed `/etc/browser-ssh-broker/targets/<target-id>.conf`.
+The broker parses the [example format](../deploy/target.conf.example) as
+`KEY=value` records. It rejects duplicate and unknown keys and never runs
+the file as shell code.
 
-```text
-TARGET_HOST=192.0.2.10
-TARGET_PORT=22
-TARGET_USER=operator
-TARGET_KEY=/etc/browser-ssh-broker/keys/default
-TARGET_KNOWN_HOSTS=/etc/browser-ssh-broker/known-hosts/default
-TARGET_REMOTE_HOME=/home/operator
-TARGET_UPLOAD_ROOT=/home/operator/uploads
-TARGET_DOWNLOAD_ROOT=/home/operator
-```
+The registration helper verifies the host fingerprint before publishing
+changes. It creates a new pin file for each update and atomically replaces
+the target configuration. Retain earlier pin files while saved configurations
+refer to them.
 
 The key and known-hosts paths must remain under their corresponding broker
 configuration directories. Upload and download roots must remain inside the
@@ -82,15 +85,15 @@ connection, and `TARGET_CERT_TTL_SECONDS` (default 300, range 60–900).
 
 The gateway systemd sandbox marks `/etc/browser-ssh-broker` inaccessible. The
 broker is a separate sshd child and does not inherit the gateway mount
-namespace.
+namespace. Optional paths prefixed with `-` in the
+[gateway unit](../deploy/browser-ssh-gateway.service) are blocked when present.
+The host does not need to provide those paths.
 
 ## Provider Boundary
 
-The static target registry is the initial provider. Dynamic inventory systems
-such as OpenStack should resolve their instance authorization and address
-before creating or selecting a broker target. They must not bypass the broker
-by passing raw host or key parameters to the gateway.
-
-The shared relay also contains a Python gateway/provider transport. Its provider
-protocol and this standalone Bash broker's `v1` command grammar are separate;
-moving their sources into the same repository does not make them interchangeable.
+The standalone gateway selects one target ID through `BROWSER_SSH_TARGET_ID`.
+The broker trusts the gateway key for all registered IDs. Keep the registry
+limited to the intended trust boundary. An application
+[embedding the core](embedding.md) must authorize the user and target before
+starting a session. Keep host names, key paths and SSH options out of browser
+requests.

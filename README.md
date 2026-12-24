@@ -5,8 +5,10 @@ is protected by Cloudflare Access and cannot read the SSH keys used for target
 servers. A dedicated localhost OpenSSH broker owns those keys and resolves a
 configured target ID to a fixed host, port, user and path policy.
 
-OpenStack is not required. A target can be a local machine, a VM, a bare-metal
-server or any other Linux host reachable from the broker.
+**One checkout includes the gateway, broker, deployment scripts and tests.**
+Register a reachable Linux host, VM or bare-metal server with the
+[standalone broker](docs/broker.md) and select it with `BROWSER_SSH_TARGET_ID`.
+No OpenStack deployment, portal account or separate relay is required.
 
 ## Key Features
 
@@ -31,15 +33,10 @@ The repository contains two Maven modules:
 - `browser-ssh-gateway`: the standalone Cloudflare Access application shown
   below.
 
-Provider integrations remain outside the core module. An OpenStack adapter, for
-example, owns project authorization, instance lookup, network namespaces and
-SSH key selection while reusing the same terminal protocol and session policy.
-
-This repository owns the gateway, reusable Java core and broker client. The
-standalone broker, target registry helper, broker service assets and policy
-tests live in `openstack-vm-ssh-relay/broker/browser-ssh/`. That shared broker
-still accepts ordinary SSH targets without OpenStack. Its Bash target-registry
-protocol is separate from the relay's Python provider protocol.
+The [deployment directory](deploy/) contains the broker client, forced command,
+loopback sshd configuration, service units and target registration helper.
+Applications embedding the [Java core](docs/embedding.md) supply their own
+identity, inventory and authorization logic.
 
 This is an independent project and is not affiliated with, endorsed by or
 sponsored by Cloudflare. Cloudflare product names are used only to describe
@@ -90,8 +87,8 @@ host, user, port, private-key path or arbitrary SSH option from the browser.
 - Target keys and target registry files are readable only by the broker.
 - Every target uses a pinned `known_hosts` file. Trust-on-first-use is rejected
   by the target configuration helper.
-- The broker independently enforces target IDs, operation names, transfer size
-  limits and upload/download roots.
+- The broker enforces target IDs, operations, declared size limits and transfer
+  roots. The gateway also counts actual download bytes as it streams.
 - Agent, TCP, X11 and local-command forwarding are disabled on both SSH hops.
 - Terminal sessions have concurrency, input-rate, idle and hard-duration
   limits.
@@ -110,55 +107,48 @@ Report suspected vulnerabilities through the private process in
 
 ## Requirements
 
-- Linux host with systemd and OpenSSH server/client
-- Java 21
-- Docker and `maven:3.9-eclipse-temurin-21`, or Maven 3.9
-- GNU `base64`, `realpath` and `zip`
-- Cloudflare Tunnel and Access application
-- An SSH target with an independently verified ED25519 host-key fingerprint
+- A Linux gateway host with systemd, Bash, OpenSSH client and server, OpenSSL,
+  GNU coreutils, `flock`, `curl`, `zip` and Java 21 at `/usr/bin/java`
+- Maven 3.9 and JDK 21, or Docker with `maven:3.9-eclipse-temurin-21`
+- A Cloudflare Access application and Tunnel for browser access
+- A reachable Linux SSH target with a Bash login shell, GNU coreutils, GNU
+  findutils, `awk`, `grep` and `/usr/bin/zip` for directory downloads
+- An independently verified Ed25519 host-key fingerprint for the target
 
 ## Build
 
 ```bash
-git clone https://github.com/nshes/browser-ssh.git
+git clone --branch v0.3.0 https://github.com/nshes/browser-ssh.git
 cd browser-ssh
+mvn verify
+```
 
+To build with Docker, run this in the same checkout in place of `mvn verify`.
+
+```bash
 sudo docker run --rm --network host \
   -v "$PWD:/workspace" \
   -w /workspace \
   maven:3.9-eclipse-temurin-21 \
-  mvn -q test package
+  mvn --batch-mode verify
 ```
 
-The prepared `0.2.1` build fixes archive timestamps through
-`project.build.outputTimestamp`. Use the same JDK and Maven toolchain when
-comparing release checksums.
+The installer expects `browser-ssh-gateway/target/browser-ssh-gateway-0.3.0.jar`.
+Archive timestamps are fixed through `project.build.outputTimestamp`. Use the
+same JDK and Maven toolchain when comparing release checksums.
 
 ## Install
 
-The scripts are dry-run by default. Review their output before setting
-`APPLY=1`.
+Run the scripts from this checkout in order. Each defaults to a dry run.
+Preview a command by omitting `sudo APPLY=1`. The broker installer checks for
+the gateway account, and target registration checks for the broker account,
+even during a preview.
 
-Keep a reviewed `openstack-vm-ssh-relay` checkout beside this repository, or set
-`VM_SSH_RELAY_ROOT` to its local path. `deploy/install-broker.sh` and
-`deploy/configure-target.sh` delegate to its `broker/browser-ssh/deploy/`
-scripts. They never download a missing dependency. Gateway installation needs
-only this repository. The broker's accounts, permissions, service names and
-installed paths are unchanged.
-
-The planned public broker repository is
-`https://github.com/nshes/openstack-vm-ssh-relay`; it has not been published as
-part of this local preparation. Until publication, supply a reviewed local
-checkout. The intended release pair is Browser SSH `v0.2.1` and relay `v0.2.1`;
-use those fixed tags after both repositories are published, rather than moving
-branches. This checkout does not download or verify that future release for you.
-
-With a checkout in another location, pass the path explicitly through sudo:
-
-```bash
-sudo VM_SSH_RELAY_ROOT=/path/to/openstack-vm-ssh-relay \
-  APPLY=1 START=1 ./deploy/install-broker.sh
-```
+When upgrading, [check the service account IDs](docs/uid-migration.md) and pass
+any site-specific values to both the dry run and the installation. The service
+names, key locations and target files remain unchanged. Review local unit and
+sshd customizations before reinstalling because the installers replace these
+files.
 
 1. Install the gateway account, client and service without starting it.
 
@@ -172,9 +162,13 @@ sudo APPLY=1 BUILD=0 START=0 ./deploy/install.sh
 sudo APPLY=1 START=1 ./deploy/install-broker.sh
 ```
 
-3. Verify the target host key through a trusted channel, then register it.
+3. Verify the target's Ed25519 host key through a trusted channel, such as
+   the target console. Replace the example host, user and paths below. Make
+   sure the target account can access the transfer directories and create
+   the upload directory on the target before using it.
 
 ```bash
+read -r -p 'Verified host fingerprint (SHA256:...) ' fingerprint
 sudo APPLY=1 \
   TARGET_ID=default \
   TARGET_HOST=192.0.2.10 \
@@ -183,7 +177,7 @@ sudo APPLY=1 \
   TARGET_REMOTE_HOME=/home/operator \
   TARGET_UPLOAD_ROOT=/home/operator/uploads \
   TARGET_DOWNLOAD_ROOT=/home/operator \
-  TARGET_HOST_KEY_SHA256='SHA256:replace-with-verified-fingerprint' \
+  TARGET_HOST_KEY_SHA256="$fingerprint" \
   ./deploy/configure-target.sh
 ```
 
@@ -196,8 +190,11 @@ user keys and short-lived certificates signed by a matching hybrid CA. See
 [hybrid certificate rollout and rollback](docs/hybrid-certificates.md); the
 existing static-key setup remains the default.
 
-4. Copy [the environment example](deploy/browser-ssh.env.example) to
-   `/etc/browser-ssh-gateway/browser-ssh.env`. At minimum, replace these values:
+4. Edit `/etc/browser-ssh-gateway/browser-ssh.env`. The gateway installer
+   creates it from [the environment example](deploy/browser-ssh.env.example)
+   only if missing. Enter the values for your
+   [Access application](docs/cloudflare-access.md#access-application) and match
+   the target ID and paths to step 3.
 
 ```dotenv
 BROWSER_SSH_ACCESS_TEAM_DOMAIN=example.cloudflareaccess.com
@@ -229,14 +226,13 @@ Each target is a root-managed file under:
 /etc/browser-ssh-broker/targets/<target-id>.conf
 ```
 
-See `broker/browser-ssh/deploy/target.conf.example` in the shared relay
-checkout. Values are parsed as data; the broker never sources target files as
-shell code. Keys and pinned host records live in separate broker-only
-directories.
+The [example target file](deploy/target.conf.example) shows the supported
+settings. The broker parses the file as data without shell expansion. Keys and
+pinned host records live in separate broker-only directories.
 
-The current gateway selects one target through `BROWSER_SSH_TARGET_ID`. The
-registry supports multiple target definitions so future authorization/provider
-layers can choose among them without changing the broker protocol.
+The gateway selects one target through `BROWSER_SSH_TARGET_ID`. The broker
+accepts any registered ID from an authenticated gateway client. Register only
+targets the gateway should be allowed to reach.
 
 ## File Transfer
 
@@ -245,7 +241,7 @@ layers can choose among them without changing the broker protocol.
 - Transfer WebSockets and remote inspection/download processes have configurable
   concurrency limits. The defaults are two of each.
 - Directory download: ZIP is streamed without a gateway-host temporary file.
-- The gateway only validates request shape. The broker is authoritative for
+- The gateway validates path syntax. The broker enforces the configured
   upload and download roots.
 
 The current remote transfer implementation expects common GNU/Linux tools on
@@ -254,15 +250,20 @@ the browser protocol.
 
 ## Validation
 
+Run the same shell checks as CI from a fresh checkout. They use temporary
+files, simulated SSH commands and installer dry runs. No sudo, live SSH
+connection or service account is needed.
+
 ```bash
-./tests/broker-client-test.sh
-./tests/broker-client-hybrid-test.sh
-./tests/shared-broker-test.sh
-./tests/install-test.sh
-# These compatibility commands require the reviewed shared checkout:
-./tests/broker-policy-test.sh
-./tests/broker-hybrid-test.sh
-./tests/configure-target-test.sh
+for file in deploy/*.sh deploy/browser-ssh-broker deploy/browser-ssh-broker-client tests/*.sh; do
+  bash -n "$file" || exit 1
+done
+for test in tests/*-test.sh; do "$test" || exit 1; done
+```
+
+After installation, check the running services separately.
+
+```bash
 sudo /usr/sbin/sshd -t -f /etc/browser-ssh-broker/sshd_config
 systemctl is-active browser-ssh-broker browser-ssh-gateway
 systemctl show browser-ssh-gateway -p User -p NoNewPrivileges -p FragmentPath
@@ -278,11 +279,6 @@ is a checklist, not an assertion that those checks just passed.
 
 Browser acceptance should cover terminal resize, split/close, clipboard,
 Korean IME, Ctrl/Cmd-click links, upload and one-time download behavior.
-
-Browser SSH CI tests the client and checkout delegation with a temporary local
-fixture; it does not fetch or require the shared repository. The shared relay
-CI runs the broker policy, hybrid credential, target configuration and installer
-dry-run tests from `broker/browser-ssh/tests/`.
 
 ## Development Disclosure
 
