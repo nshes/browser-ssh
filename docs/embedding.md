@@ -7,9 +7,8 @@ material outside browser-controlled input.
 
 ## Source Pinning
 
-Until a release repository is configured, pin this repository as a Git
-submodule and include the core module in the embedding application's Maven
-reactor:
+Pin this repository as a Git submodule and include the core module in the
+embedding application's Maven reactor.
 
 ```ini
 [submodule "vendor/browser-ssh"]
@@ -30,14 +29,13 @@ The application module then depends on the matching pinned version:
 <dependency>
     <groupId>kim.mingyo</groupId>
     <artifactId>browser-ssh-core</artifactId>
-    <version>0.2.1</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
-Version `0.2.1` is prepared locally for the intended `v0.2.1` tag; no Maven
-artifact repository is published by this checkout. Keep the submodule commit
-fixed and build the core in the reactor; do not build production directly from
-a moving branch.
+For version `0.3.0`, pin the submodule to the commit tagged
+[`v0.3.0`](https://github.com/nshes/browser-ssh/tree/v0.3.0) and build the core
+in the reactor. This setup needs no published Maven artifact.
 
 ## Shared Boundary
 

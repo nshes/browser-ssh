@@ -27,7 +27,7 @@ class LocalTerminalServiceTest {
                 "BROWSER_SSH_BROKER_USER", "browser-ssh-broker",
                 "BROWSER_SSH_BROKER_KEY", "/etc/browser-ssh-gateway/broker-client-hybrid-key",
                 "BROWSER_SSH_BROKER_KNOWN_HOSTS", "/etc/browser-ssh-gateway/broker-hybrid-known-hosts",
-                "BROWSER_SSH_BROKER_SSH_BIN", "/opt/portal-openssh/current/bin/ssh",
+                "BROWSER_SSH_BROKER_SSH_BIN", "/opt/browser-ssh-openssh/current/bin/ssh",
                 "BROWSER_SSH_BROKER_HYBRID_ONLY", "true"
         );
         Map<String, String> inherited = new HashMap<>(brokerEnvironment);

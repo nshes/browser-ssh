@@ -1,0 +1,4 @@
+Browser SSH
+
+The standalone fixed-target broker, its deployment scripts, and its policy
+tests originate from the Apache-2.0 browser-ssh repository.

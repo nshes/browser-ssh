@@ -52,8 +52,9 @@ accounts.
 - The optional hybrid CA is a long-lived signing authority readable by the
   broker. Broker compromise can mint certificates; certificate TTL alone does
   not mitigate that compromise or terminate established sessions.
-- A compromised gateway cannot extract target keys but can request the same
-  target sessions the gateway is configured to provide.
+- A compromised gateway can use its broker key to request sessions on every
+  registered target, including IDs omitted from the gateway environment.
+  Limit the registry to targets that may share this access.
 - The broker currently uses common GNU/Linux commands for transfer operations.
   Target shell behavior is part of the compatibility boundary until an SFTP
   implementation replaces it.

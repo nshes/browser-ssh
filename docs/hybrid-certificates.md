@@ -44,6 +44,7 @@ and a separate migration; it is not a setting to enable today.
    also restricts the client to that host-key algorithm.
 
    ```bash
+   read -r -p 'Verified host fingerprint (SHA256:...) ' fingerprint
    sudo APPLY=1 \
      TARGET_ID=hybrid-canary \
      TARGET_HOST=192.0.2.10 TARGET_PORT=2222 TARGET_USER=operator \
@@ -51,7 +52,7 @@ and a separate migration; it is not a setting to enable today.
      TARGET_AUTH_MODE=hybrid-cert \
      TARGET_SSH_BIN=/opt/browser-ssh-openssh/current/bin/ssh \
      TARGET_HOST_KEY_TYPE=mldsa44-ed25519 \
-     TARGET_HOST_KEY_SHA256='SHA256:replace-with-verified-fingerprint' \
+     TARGET_HOST_KEY_SHA256="$fingerprint" \
      ./deploy/configure-target.sh
    ```
 
